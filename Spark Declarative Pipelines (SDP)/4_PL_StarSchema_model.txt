@@ -1,0 +1,256 @@
+pipeline_name:4_PL_StarSchema_model
+file_name:4_PL_StarSchema_model.py
+workspace & schema :uber.gold
+
+
+from pyspark import pipelines as sdp
+
+# --------------------------------------------------
+# Step 1: Create the Streaming Table
+# This table will store the passenger dimension data.
+# --------------------------------------------------
+
+sdp.create_streaming_table("dim_passenger")
+
+# --------------------------------------------------
+# Step 2: Create a Streaming View
+# Source: Silver Layer (silver_obt)
+# Select only the required passenger attributes.
+# --------------------------------------------------
+
+@sdp.view
+def dim_passenger_view():
+
+    # Read Silver OBT table as a streaming source
+    df = spark.readStream.table("uber.silver.silver_obt")
+
+    # Select required passenger columns
+    df = df.select(
+        "passenger_id",
+        "passenger_name",
+        "passenger_email",
+        "passenger_phone"
+    )
+
+    # Remove duplicate passenger records
+    df = df.dropDuplicates(subset=["passenger_id"])
+    return df
+
+# --------------------------------------------------
+# Step 3: Create Auto CDC Flow
+# Target: dim_passenger
+# Source: dim_passenger_view
+# CDC Key: passenger_id
+# SCD Type 1: Maintain only the latest passenger data.
+# --------------------------------------------------
+
+sdp.create_auto_cdc_flow(
+    target="dim_passenger",
+    source="dim_passenger_view",
+    keys=["passenger_id"],
+    sequence_by="passenger_id",
+    stored_as_scd_type=1
+)
+
+# --------------------------------------------------
+# Create the Streaming Table for dim_driver
+# This table will store the driver dimension data.
+# --------------------------------------------------
+sdp.create_streaming_table("dim_driver")
+
+@sdp.view
+def dim_driver_view():
+
+    # Read Silver OBT table as a streaming source
+    df = spark.readStream.table("uber.silver.silver_obt")
+
+    # Select required passenger columns
+    df = df.select(
+        "driver_id",
+        "driver_name",
+        "driver_phone",
+        "driver_license",
+        "driver_rating"
+    )
+
+    # Remove duplicate passenger records
+    df = df.dropDuplicates(subset=["driver_id"])
+    return df
+
+# Source: dim_driver_view
+# CDC Key: driver_id
+# SCD Type 1: Maintain only the latest passenger data.
+# --------------------------------------------------
+sdp.create_auto_cdc_flow(
+  target="dim_driver",
+  source="dim_driver_view",
+  keys=["driver_id"],
+  sequence_by="driver_id",
+  stored_as_scd_type=1
+)
+
+# --------------------------------------------------
+# table 2: Create the Streaming Table for dim_vehicles
+# This table will store the driver dimension data.
+# --------------------------------------------------
+sdp.create_streaming_table("dim_vehicles")
+
+@sdp.view
+def dim_vehicles_view():
+    # Read Silver OBT table as a streaming source
+    df = spark.readStream.table("uber.silver.silver_obt")
+
+    # Select required passenger columns
+    df = df.select(
+        "vehicle_id",
+        "vehicle_make_id",
+        "vehicle_make",
+        "vehicle_type",
+        "vehicle_type_id",
+        "vehicle_model",
+        "vehicle_color",
+        "license_plate"
+    )
+
+    # Remove duplicate passenger records
+    df = df.dropDuplicates(subset=["vehicle_id"])
+    return df
+  
+# Source: dim_vehicle_view
+# CDC Key: vehicle_id
+# SCD Type 1: Maintain only the latest passenger data.
+# --------------------------------------------------
+sdp.create_auto_cdc_flow(
+    target="dim_vehicles",
+    source="dim_vehicles_view",
+    keys=["vehicle_id"],
+    sequence_by="vehicle_id",
+    stored_as_scd_type=1
+)
+
+# --------------------------------------------------
+# table 3: Create the Streaming Table
+# This table will store the cities dimension data.
+# --------------------------------------------------
+
+sdp.create_streaming_table("dim_cities")
+
+@sdp.view
+def dim_cities_view():
+# Read Silver OBT table as a streaming source
+    df = spark.readStream.table("uber.silver.silver_obt")
+
+# Select required passenger columns
+    df = df.select(
+      "city_id",
+      "pickup_city",
+      "state",
+      "region"
+    )
+
+# Remove duplicate passenger records
+    df = df.dropDuplicates(subset=["city_id"])
+    return df
+
+# Source: dim_cities_view
+# CDC Key: pickup_city_id
+# SCD Type 1: Maintain only the latest passenger data.
+# --------------------------------------------------
+sdp.create_auto_cdc_flow(
+    target="dim_cities",
+    source="dim_cities_view",
+    keys=["city_id"],
+    sequence_by="city_id",
+    stored_as_scd_type=1
+)
+
+# --------------------------------------------------
+# table 4: Create the Streaming Table
+# This table will store the payment dimension data.
+# --------------------------------------------------
+
+sdp.create_streaming_table("dim_payment")
+
+@sdp.view
+def dim_payment_view():
+# Read Silver OBT table as a streaming source
+    df = spark.readStream.table("uber.silver.silver_obt")
+
+# Select required passenger columns
+    df = df.select(
+        "payment_method_id",
+        "payment_method",
+        "is_card",
+        "requires_auth"
+    )
+
+# Remove duplicate passenger records
+    df = df.dropDuplicates(subset=["payment_method_id"]
+    )
+
+# Remove duplicate passenger records
+    df = df.dropDuplicates(subset=["payment_method_id"])
+    return df
+
+# Source: dim_payment_view
+# CDC Key: payment_method_id
+# SCD Type 1: Maintain only the latest passenger data.
+# --------------------------------------------------
+sdp.create_auto_cdc_flow(
+    target="dim_payment",
+    source="dim_payment_view",
+    keys=["payment_method_id"],
+    sequence_by="payment_method_id",
+    stored_as_scd_type=1
+)
+
+# --------------------------------------------------
+# Table 6: Create the Streaming Table for dim_booking_details
+# This table will store the booking details dimension data.
+# --------------------------------------------------
+
+sdp.create_streaming_table("dim_booking_details")
+
+@sdp.view
+def dim_booking_details_view():
+
+    # Read Silver OBT table as a streaming source
+    df = spark.readStream.table("uber.silver.silver_obt")
+
+    # Select required booking details columns
+    df = df.select(
+        "pickup_location_id",
+        "pickup_city_id",
+        "dropoff_city_id",
+        "pickup_address",
+        "dropoff_address",
+        "distance_miles",
+        "duration_minutes",
+        "booking_timestamp",
+        "pickup_timestamp",
+        "dropoff_timestamp",
+        "total_fare",
+        "rating",
+        "cancellation_reason",
+        "cancellation_reason_id"
+    )
+
+    # Remove duplicate booking records
+    df = df.dropDuplicates(subset=["pickup_city_id"])
+
+    return df
+
+
+# --------------------------------------------------
+# Source: dim_booking_details_view
+# CDC Key: booking_id
+# SCD Type 1: Maintain only the latest booking data.
+# --------------------------------------------------
+
+sdp.create_auto_cdc_flow(
+    target="dim_booking_details",
+    source="dim_booking_details_view",
+    keys=["pickup_city_id"],
+    sequence_by="pickup_city_id",
+    stored_as_scd_type=1
+)

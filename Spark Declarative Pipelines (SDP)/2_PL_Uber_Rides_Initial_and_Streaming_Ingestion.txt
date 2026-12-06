@@ -1,0 +1,103 @@
+pipeline_name:2_PL_Uber_Rides_Initial_and_Streaming_Ingestion
+file_name:02_Initial_load_and_Streaming_Data_Staging.py
+workspace & schema :uber.silver
+
+# Import Spark Declarative Pipelines
+from pyspark import pipelines as sdp
+
+# Import Spark SQL functions
+from pyspark.sql.functions import *
+
+# Import Spark SQL data types
+from pyspark.sql.types import *
+
+
+# Define the schema for historical and incoming ride data
+bulk_rides_schema = StructType([
+    StructField("ride_id", StringType(), True),
+    StructField("confirmation_number", StringType(), True),
+    StructField("passenger_id", StringType(), True),
+    StructField("driver_id", StringType(), True),
+    StructField("vehicle_id", StringType(), True),
+    StructField("pickup_location_id", StringType(), True),
+    StructField("dropoff_location_id", StringType(), True),
+    StructField("vehicle_type_id", LongType(), True),
+    StructField("vehicle_make_id", LongType(), True),
+    StructField("payment_method_id", LongType(), True),
+    StructField("ride_status_id", LongType(), True),
+    StructField("pickup_city_id", LongType(), True),
+    StructField("dropoff_city_id", LongType(), True),
+    StructField("cancellation_reason_id", LongType(), True),
+    StructField("passenger_name", StringType(), True),
+    StructField("passenger_email", StringType(), True),
+    StructField("passenger_phone", StringType(), True),
+    StructField("driver_name", StringType(), True),
+    StructField("driver_rating", DoubleType(), True),
+    StructField("driver_phone", StringType(), True),
+    StructField("driver_license", StringType(), True),
+    StructField("vehicle_model", StringType(), True),
+    StructField("vehicle_color", StringType(), True),
+    StructField("license_plate", StringType(), True),
+    StructField("pickup_address", StringType(), True),
+    StructField("pickup_latitude", DoubleType(), True),
+    StructField("pickup_longitude", DoubleType(), True),
+    StructField("dropoff_address", StringType(), True),
+    StructField("dropoff_latitude", DoubleType(), True),
+    StructField("dropoff_longitude", DoubleType(), True),
+    StructField("distance_miles", DoubleType(), True),
+    StructField("duration_minutes", LongType(), True),
+    StructField("booking_timestamp", TimestampType(), True),
+    StructField("pickup_timestamp", StringType(), True),
+    StructField("dropoff_timestamp", StringType(), True),
+    StructField("base_fare", DoubleType(), True),
+    StructField("distance_fare", DoubleType(), True),
+    StructField("time_fare", DoubleType(), True),
+    StructField("surge_multiplier", DoubleType(), True),
+    StructField("subtotal", DoubleType(), True),
+    StructField("tip_amount", DoubleType(), True),
+    StructField("total_fare", DoubleType(), True),
+    StructField("rating", DoubleType(), True)
+])
+
+# Create a streaming table to store historical and incoming ride records
+sdp.create_streaming_table("staging_rides")
+
+# INITIAL BULK LOAD
+# This flow processes the existing historical rides only once.
+@sdp.append_flow(
+    target="staging_rides",
+    #once=True
+)
+def initial_bulk_rides():
+
+    # Read historical Bronze data as a streaming source.
+    df = spark.readStream.table("uber.bronze.bulk_rides")
+    # Convert booking_timestamp from STRING to TIMESTAMP
+    df = df.withColumn(
+        "booking_timestamp",
+        col("booking_timestamp").cast("timestamp")
+    )
+    # Append historical records into the Silver staging table.
+    return df
+
+# CONTINUOUS STREAMING LOAD
+# This flow continuously processes incoming ride events.
+@sdp.append_flow(
+    target="staging_rides"
+)
+def rides_stream():
+
+    # Read incoming ride events from the Bronze streaming table.
+    df = spark.readStream.table("uber.bronze.rides_raw")
+
+    # Parse the JSON rides column using the predefined schema.
+    df_rides_parsed = (
+        df.withColumn(
+            "parsed_rides",
+            from_json(col("rides"), bulk_rides_schema)
+        )
+        .select("parsed_rides.*")
+    )
+
+    # Append parsed streaming records into the Silver staging table.
+    return df_rides_parsed
