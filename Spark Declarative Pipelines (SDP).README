@@ -1,4 +1,0 @@
-1.initial_bulk_rides	Loads historical Uber ride records from the Bronze bulk rides table into the staging table.
-2.rides_stream	Ingests real-time Uber ride events from the raw Bronze streaming table into the staging table.
-3.staging_rides	Combines historical and streaming ride data into a unified staging table.
-4.silver_obt	Creates an enriched Silver One Big Table by joining ride data with vehicle, city, payment, status, and cancellation mapping tables.
